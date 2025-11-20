@@ -1,0 +1,117 @@
+What's Left to Do: The Full Project Roadmap
+Category 1: Completing Core Functionality (The Must-Haves)
+This is about making the application robust and finishing the user journey.
+1. The "Voucher Login" Flow (CRITICAL): We built the system to generate voucher codes, but we haven't built the UI for a user to use a code if they get disconnected.
+Frontend: Create a "Login with Code" view/component with an input field and a "Login" button.
+Backend: Create a new endpoint (POST /api/vouchers/login) that takes a voucherCode.
+Logic: The backend logic will find the voucher, check if it's valid and not expired, and then call the MikroTik authorization function.
+
+2.  Core User Experience Features:
+
+"Login with Voucher" UI: We built the backend logic for a user to reconnect with their voucher code if they get disconnected. We still need to build the simple frontend screen for it (the "Have a code?" link).
+MikroTik Login Handler: Creating the final piece of the puzzle where the frontend sends the successful voucher code to the MikroTik router to automatically log the user in.
+Session Timer/Status: A small UI element that shows a logged-in user how much time is left on their plan.
+ 
+ Admin & Operations Features:
+Admin Dashboard: This is a crucial piece for you as the operator. It would be a separate, password-protected part of the application where you can:
+View total sales by day, week, month.
+See a list of all transactions (successful, failed).
+Look up a customer's voucher code if they lose it.
+See how many users are currently online.
+Real MikroTik Integration: Replacing our authorizeUserOnMikroTik simulation in the backend with the actual Node.js code that connects to and sends commands to the MikroTik router.
+
+
+
+3. More User-Friendly Error Handling:
+Currently, we show a generic "Payment Failed" message. We could enhance the backend to return why it failed (e.g., "Insufficient Funds") and display that specific message on the frontend.
+
+Category 2: The Final Integration (Hardware Meets Software)
+This is the task that makes the whole project real.
+1. Real MikroTik API Integration:
+The authorizeUserOnMikroTik function in your webhookController.js is currently a simulation (console.log). We need to replace this with real code.
+Action:
+Choose and install a Node.js MikroTik API client library (like node-routeros or routeros-client).
+Add your MikroTik's IP address, username, and password to the .env file.
+Write the code inside authorizeUserOnMikroTik to connect to the router and execute the command to add a new user to the Hotspot with the generated voucher code (/ip hotspot user add name=${voucher.code} ...).
+
+Category 3: Production Readiness (The "Go Live" Checklist)
+This is everything required to move from localhost to a live, public server.
+1. Server & Domain: Renting a VPS (Virtual Private Server) and buying a domain name.
+2. Web Server (Nginx): Setting up Nginx as a reverse proxy for security and performance.
+3. SSL Certificate (Let's Encrypt): Installing a trusted SSL certificate to enable HTTPS, which is required by payment providers and modern browsers.
+4. Production Database: Migrating from the simple payspot.sqlite file to a robust database server like MySQL or PostgreSQL.
+5. Process Manager (PM2): Using PM2 to ensure your Node.js application runs 24/7 and restarts automatically if it ever crashes.
+6. Live Payment Provider Keys: Applying for and using the "Live" credentials from MTN, Airtel, etc., instead of the Sandbox ones.
+7. Firewall Configuration: Properly configuring the firewalls on both your server and the MikroTik router.
+
+
+
+Next Steps for Mobile Money Integration:
+Follow the General Payment Flow - This gives you control over how mobile money payments are handled on your server:
+• Create and manage the customer entity
+• Create a payment_method for the customer
+• Initiate the charge using customer_id and payment_method_id
+• Authorize the payment based on the method's requirements
+• Verify the payment status (especially important for mobile money as it's asynchronous)
+Complete Your Setup Requirements:
+• Ensure you have your API credentials (client ID and client secret)
+• Set up a webhook URL to receive payment status updates
+• Whitelist your IP addresses
+Test Your Integration - Use our sandbox environment with mock data to ensure everything works properly before going live.
+The General Flow documentation will walk you through each step with code examples for implementing mobile money payments on your server.
+
+
+
+
+
+const createCustomer = async (customerData) => {
+  try {
+    const response = await this.axiosInstance.post('/customers', {
+      name: {
+        first: customerData.firstName,
+        last: customerData.lastName
+      },
+      email: customerData.email,
+      phone: {
+        country_code: "256", // For Uganda
+        number: customerData.phoneNumber
+      }
+    });
+    
+    return response.data.data; // Returns customer object with id
+  } catch (error) {
+    console.error('Customer creation error:', error.response?.data);
+    throw error;
+  }
+};
+
+
+
+
+Fixing the "Invalid payment type provided" Error The error occurs because you're 
+using type: "mobile_money_uganda" in your payload. For the General Flow (which you're using), you need to:
+Create a payment method first using the payment methods endpoint:
+const createPaymentMethod = async (phoneNumber) => {
+  const response = await this.axiosInstance.post('/payment-methods', {
+    type: "mobile_money",
+    mobile_money: {
+      country_code: "256", // Uganda
+      network: "MTN", // or "AIRTEL"
+      phone_number: phoneNumber
+    }
+  });
+
+  return response.data.data.id; // payment_method_id
+};
+Use the charges endpoint with customer_id and payment_method_id:
+const payload = {
+  reference: paymentData.tx_ref,
+  amount: paymentData.amount,
+  currency: "UGX",
+  customer_id: customerId, // From step 1
+  payment_method_id: paymentMethodId, // From step 2
+  redirect_url: paymentData.redirect_url
+};
+
+Remove the type, network, phone_number, email, and fullname fields from your 
+charges payload - these belong in the customer and payment method creation steps.
