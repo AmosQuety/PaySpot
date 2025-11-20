@@ -30,6 +30,12 @@ web-build/
 metro-cache/
 expo-debug.log
 
+
+# Ngrok files
+ngrok.exe
+ngrok.yml
+ngrok_recovery_codes.txt
+
 # Vite
 .vite/
 
@@ -45,13 +51,10 @@ Thumbs.db
 # Backups
 *.bak
 
-# SQLite (if used)
-*.db-journal
-*.sqlite-wal
-*.sqlite-shm
-
-# JetBrains IDEs
-.idea/
+# Database files
+*.sqlite
+*.db
+*.sqlite3
 
 # VSCode
 .vscode/
@@ -66,9 +69,7 @@ coverage/
 exports/
 backups/
 
-# Optional: Firebase / Google Services (if present)
-google-services.json
-GoogleService-Info.plist
+
 
 # Optional: Lockfiles (if you don’t want to commit them)
 # package-lock.json
