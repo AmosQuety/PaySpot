@@ -1,0 +1,37 @@
+{
+  "name": "my-express-skeleton",
+  "version": "1.0.0",
+  "description": "A basic skeleton for an Express app.",
+  "main": "app.js",
+  "scripts": {
+    "start": "node bin/www",
+    "dev": "nodemon bin/www"
+  },
+  "dependencies": {
+    "@api/flutterwavedoc": "file:.api/apis/flutterwavedoc",
+    "axios": "^1.11.0",
+    "bcrypt": "^6.0.0",
+    "bcryptjs": "^3.0.2",
+    "body-parser": "^2.2.0",
+    "bull": "^4.16.5",
+    "dotenv": "^16.6.1",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.1",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.1",
+    "nanoid": "^5.1.5",
+    "ngrok": "^5.0.0-beta.2",
+    "node-routeros": "^1.6.8",
+    "redis": "^5.8.0",
+    "sequelize": "^6.37.7",
+    "sqlite3": "^5.1.7",
+    "stripe": "^18.2.1",
+    "uuid": "^11.1.0"
+  },
+  "devDependencies": {
+    "nodemon": "^2.0.15",
+    "sequelize-cli": "^6.6.3"
+  },
+  "author": "Your Name",
+  "license": "MIT"
+}

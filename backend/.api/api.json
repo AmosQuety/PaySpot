@@ -1,0 +1,11 @@
+{
+  "version": "1.0",
+  "apis": [
+    {
+      "identifier": "flutterwavedoc",
+      "source": "@flutterwavedoc/v4.0.0#2g50ogmdz77oun",
+      "integrity": "sha512-f4TCFTDcKrs50HQQ9lK2akgc+Km12YwkpDUYDl9MfB9c0oNqcmq6qrG0OdcaYyG+bp6XyFRJMCJW4tvtIWVsOA==",
+      "installerVersion": "6.1.3"
+    }
+  ]
+}
