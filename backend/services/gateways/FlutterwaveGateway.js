@@ -1,6 +1,6 @@
 // FlutterwaveGateway.js
 const axios = require("axios");
-const { sequelize } = require("../../config/db");
+const crypto = require("crypto");
 const PaymentGatewayInterface = require("./PaymentGatewayInterface");
 
 class FlutterwaveGateway extends PaymentGatewayInterface {
@@ -10,21 +10,15 @@ class FlutterwaveGateway extends PaymentGatewayInterface {
     this.clientSecret = process.env.FLUTTERWAVE_CLIENT_SECRET;
     // Use FLUTTERWAVE_SECRET_KEY instead of FLUTTERWAVE_BEARER_TOKEN
     this.secretKey = process.env.FLUTTERWAVE_SECRET_KEY;
-    this.baseURL = "https://api.flutterwave.com/v3";
+    // Overridable so tests can point the gateway at a local fake server.
+    this.baseURL =
+      process.env.FLUTTERWAVE_BASE_URL || "https://api.flutterwave.com/v3";
     this.gatewayName = "flutterwave";
 
     // Validate required keys
     if (!this.secretKey) {
       throw new Error("FLUTTERWAVE_SECRET_KEY is required");
     }
-
-    // Log to help debug (remove in production)
-    console.log("Flutterwave Config:", {
-      hasClientId: !!this.clientId,
-      hasSecretKey: !!this.secretKey,
-      secretKeyPrefix: this.secretKey?.substring(0, 20) + "...",
-      baseURL: this.baseURL,
-    });
 
     this.axiosInstance = axios.create({
       baseURL: this.baseURL,
@@ -81,11 +75,6 @@ class FlutterwaveGateway extends PaymentGatewayInterface {
   // Initialize mobile money payment - FIXED FALLBACK VERSION
   async initiateMobileMoneyPayment(paymentData) {
     try {
-      console.log(
-        "Starting mobile money payment with data:",
-        JSON.stringify(paymentData, null, 2)
-      );
-
       // Convert phone to proper format (256xxxxxxxxx)
       let formattedPhone = paymentData.customer.phonenumber;
       if (formattedPhone.startsWith("0")) {
@@ -144,19 +133,9 @@ class FlutterwaveGateway extends PaymentGatewayInterface {
         },
       };
 
-      console.log(
-        "Payments endpoint payload:",
-        JSON.stringify(payload, null, 2)
-      );
-
       const response = await this.axiosInstance.post("/payments", payload, {
         timeout: 15000,
       });
-
-      console.log(
-        "Flutterwave Payments Response:",
-        JSON.stringify(response.data, null, 2)
-      );
 
       if (!response.data || typeof response.data === "string") {
         throw new Error("Invalid response from payments endpoint");
@@ -208,6 +187,30 @@ class FlutterwaveGateway extends PaymentGatewayInterface {
     }
   }
 
+  // Verify payment using our own tx_ref (used when we don't have Flutterwave's id)
+  async verifyPaymentByReference(txRef) {
+    try {
+      const response = await this.axiosInstance.get(
+        "/transactions/verify_by_reference",
+        { params: { tx_ref: txRef } }
+      );
+      return {
+        success: response.data.status === "success",
+        status: response.data.status,
+        data: response.data.data,
+        gateway: this.gatewayName,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: `Payment verification error: ${
+          error.response?.data?.message || error.message
+        }`,
+        gateway: this.gatewayName,
+      };
+    }
+  }
+
   // Get transaction status
   async getTransactionStatus(transactionId) {
     try {
@@ -231,15 +234,23 @@ class FlutterwaveGateway extends PaymentGatewayInterface {
     }
   }
 
-  // Handle webhook verification
-  verifyWebhookSignature(signature, payload) {
-    const crypto = require("crypto");
-    const hash = crypto
-      .createHmac("sha256", process.env.FLUTTERWAVE_WEBHOOK_HASH)
-      .update(JSON.stringify(payload))
-      .digest("hex");
+  // Flutterwave v3 sends the secret hash you set in the dashboard, unchanged,
+  // in the `verif-hash` header. It is not an HMAC of the body.
+  verifyWebhookSignature(signature) {
+    return FlutterwaveGateway.isValidWebhookHash(signature);
+  }
 
-    return hash === signature;
+  static isValidWebhookHash(signature) {
+    const secretHash = process.env.FLUTTERWAVE_WEBHOOK_HASH;
+    if (!secretHash || typeof signature !== "string" || !signature) {
+      return false;
+    }
+    const expected = Buffer.from(secretHash);
+    const received = Buffer.from(signature);
+    return (
+      expected.length === received.length &&
+      crypto.timingSafeEqual(expected, received)
+    );
   }
 
   // Refund payment

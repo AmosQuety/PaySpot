@@ -30,7 +30,13 @@ const PaymentSuccess = () => {
       try {
         // Use the callback verification endpoint
         const callbackParams = Object.fromEntries(searchParams.entries());
-        const response = await verifyPaymentCallback(callbackParams);
+        // Mobile money can take a little while to settle, so keep asking
+        // while the backend says the payment is still pending.
+        let response = await verifyPaymentCallback(callbackParams);
+        for (let attempt = 0; response.status === "PENDING" && attempt < 20; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 3000));
+          response = await verifyPaymentCallback(callbackParams);
+        }
 
         if (response.status === "SUCCESSFUL" && response.voucherCode) {
           setVoucherCode(response.voucherCode);

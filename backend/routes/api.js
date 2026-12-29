@@ -5,29 +5,23 @@ const router = express.Router();
 const planController = require("../controllers/planController");
 const paymentController = require("../controllers/paymentController");
 const voucherController = require("../controllers/voucherController");
-const webhookRoutes = require("./routes/webhooks");
-const adminRoutes = require("./routes/admin");
-const mikrotikTestRoutes = require("./routes/mikrotikTest"); // Optional
+const webhookRoutes = require("./webhooks");
+const adminRoutes = require("./admin");
+const adminAuth = require("../middleware/adminAuth");
 
-// Add routes
-app.use("/api/webhooks", webhookRoutes);
-app.use("/api/admin", adminRoutes);
-app.use("/api/mikrotik", mikrotikTestRoutes);
+router.use("/webhooks", webhookRoutes);
+router.use("/admin", adminRoutes);
 
-// Plan routes
-router.post("/plans", planController.createPlan);
+// Plan routes: anyone can list plans, only the admin can create them.
 router.get("/plans", planController.getPlans);
+router.post("/plans", adminAuth, planController.createPlan);
 
 // Payment routes
-router.post("/payment/initiate", (req, res, next) =>
-  paymentController.initiatePayment(req, res, next)
-);
-router.post("/payment/card/initiate", (req, res, next) =>
-  paymentController.initiateCardPayment(req, res, next)
-);
-router.get("/payment/status/:transactionId", (req, res, next) =>
-  paymentController.getPaymentStatus(req, res, next)
-);
+router.get("/payment/methods", paymentController.getPaymentMethods);
+router.post("/payment/initiate", paymentController.initiatePayment);
+router.post("/payment/card/initiate", paymentController.initiateCardPayment);
+router.get("/payment/status/:transactionId", paymentController.getPaymentStatus);
+router.get("/payment/callback", paymentController.handleCallback);
 
 // Voucher routes
 router.post(

@@ -3,6 +3,17 @@ const { Op } = require("sequelize");
 const { authorizeUserOnMikroTik } = require("../services/mikrotikService"); // Uncommented and updated path
 const rateLimit = require("express-rate-limit");
 
+const MAX_ROUTER_FAILURES = 5;
+const LOCK_MINUTES = 15;
+
+function isLocked(voucher) {
+  if ((voucher.login_attempts || 0) < MAX_ROUTER_FAILURES) return false;
+  if (!voucher.last_login_attempt) return false;
+  const lockedUntil =
+    new Date(voucher.last_login_attempt).getTime() + LOCK_MINUTES * 60 * 1000;
+  return Date.now() < lockedUntil;
+}
+
 // Rate limiting for voucher login attempts
 exports.voucherLoginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
@@ -15,44 +26,34 @@ exports.loginWithVoucher = async (req, res, next) => {
   try {
     const { voucherCode } = req.body;
 
-    console.log(`Attempting to validate voucher code: ${voucherCode}`);
-
-    if (!voucherCode) {
+    if (!voucherCode || typeof voucherCode !== "string") {
       return res.status(400).json({ message: "Voucher code is required." });
     }
 
     // Normalize the input code (same as how it's stored)
     const normalizedCode = voucherCode.trim().toUpperCase();
-    console.log(`Normalized code: ${normalizedCode}`);
 
-    // OPTIMIZED: Search directly by original_code with index for better performance
+    // Only a voucher whose payment Flutterwave confirmed can be used.
     const voucher = await Voucher.findOne({
-      include: Plan,
+      include: [{ model: Plan, as: "Plan" }],
       where: {
-        original_code: normalizedCode, // Direct search using indexed field
+        code: normalizedCode,
         is_used: false,
+        payment_status: "completed",
         expires_at: { [Op.gt]: new Date() },
       },
     });
 
     if (!voucher) {
-      console.log(`No valid voucher found for code: ${normalizedCode}`);
       return res.status(404).json({ message: "Invalid voucher code." });
     }
 
-    console.log(`Found matching voucher: ID ${voucher.id}`);
-
-    // Check if voucher is locked
-    if (voucher.isLocked()) {
+    if (isLocked(voucher)) {
       return res.status(403).json({
         message:
           "This voucher is temporarily locked due to too many failed attempts. Please try again later.",
       });
     }
-
-    // Reset login attempts on successful validation
-    voucher.login_attempts = 0;
-    voucher.last_login_attempt = null;
 
     try {
       // IMPLEMENTED: MikroTik authorization
@@ -64,6 +65,10 @@ exports.loginWithVoucher = async (req, res, next) => {
 
       // Mark voucher as used only after successful MikroTik authorization
       voucher.is_used = true;
+      voucher.login_attempts = 0;
+      voucher.last_login_attempt = null;
+      voucher.activated_at = new Date();
+      voucher.needs_manual_activation = false;
       await voucher.save();
 
       console.log(`Voucher login successful for ID: ${voucher.id}`);
@@ -71,7 +76,7 @@ exports.loginWithVoucher = async (req, res, next) => {
         message: "Login successful! You are now connected to the internet.",
         planDetails: voucher.Plan,
         connectionInfo: {
-          username: voucher.original_code,
+          username: voucher.code,
           duration: `${voucher.Plan.duration_hours} hours`,
           planName: voucher.Plan.name,
         },
@@ -116,6 +121,7 @@ exports.forgotVoucher = async (req, res, next) => {
       where: {
         user_phone: phoneNumber,
         is_used: false,
+        payment_status: "completed",
         expires_at: { [Op.gt]: new Date() },
       },
     });
@@ -127,9 +133,6 @@ exports.forgotVoucher = async (req, res, next) => {
     }
 
     // TODO: Implement actual SMS sending service here
-    console.log(
-      `Would send SMS to ${phoneNumber} with voucher code: ${voucher.original_code}`
-    );
 
     res.status(200).json({
       message: "Voucher code sent to your phone number.",
@@ -152,10 +155,10 @@ exports.updateVoucherPhone = async (req, res, next) => {
       });
     }
 
-    // OPTIMIZED: Direct search by original_code with proper indexing
+    // Look the voucher up by its code
     const voucher = await Voucher.findOne({
       where: {
-        original_code: voucherCode.trim().toUpperCase(),
+        code: String(voucherCode).trim().toUpperCase(),
         payment_provider: "stripe",
       },
     });
@@ -169,9 +172,6 @@ exports.updateVoucherPhone = async (req, res, next) => {
     await voucher.save();
 
     // TODO: Implement actual SMS sending service here
-    console.log(
-      `Would send SMS to ${phoneNumber} with voucher code ${voucher.original_code}`
-    );
 
     res.status(200).json({
       message: "Phone number updated and SMS sent successfully!",

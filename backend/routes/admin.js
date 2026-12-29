@@ -11,15 +11,10 @@ const {
 } = require("../services/mikrotikService");
 const { Op } = require("sequelize");
 
-// Simple admin authentication middleware (replace with your actual auth)
-const adminAuth = (req, res, next) => {
-  const adminPassword =
-    req.headers["admin-password"] || req.query.admin_password;
-  if (adminPassword !== process.env.ADMIN_PASSWORD) {
-    return res.status(401).json({ error: "Unauthorized" });
-  }
-  next();
-};
+const adminAuth = require("../middleware/adminAuth");
+
+// Every admin route needs the admin password.
+router.use(adminAuth);
 
 /**
  * Admin Dashboard - Get system overview
@@ -129,7 +124,7 @@ router.get("/manual-activation", adminAuth, async (req, res) => {
     const vouchersNeedingActivation = await Voucher.findAll({
       where: { needs_manual_activation: true },
       include: [{ model: Plan, as: "Plan" }],
-      order: [["created_at", "DESC"]],
+      order: [["createdAt", "DESC"]],
     });
 
     res.json({
@@ -163,6 +158,12 @@ router.post("/activate-voucher", adminAuth, async (req, res) => {
 
     if (!voucher) {
       return res.status(404).json({ error: "Voucher not found" });
+    }
+
+    if (voucher.payment_status !== "completed") {
+      return res
+        .status(400)
+        .json({ error: "Voucher has not been paid for, so it can't be activated" });
     }
 
     if (voucher.is_used && !voucher.needs_manual_activation) {
@@ -247,7 +248,7 @@ router.get("/vouchers", adminAuth, async (req, res) => {
     const vouchers = await Voucher.findAndCountAll({
       where: whereClause,
       include: [{ model: Plan, as: "Plan" }],
-      order: [["created_at", "DESC"]],
+      order: [["createdAt", "DESC"]],
       limit,
       offset,
     });
@@ -483,7 +484,7 @@ router.get("/export/vouchers", adminAuth, async (req, res) => {
     const vouchers = await Voucher.findAll({
       where: whereClause,
       include: [{ model: Plan, as: "Plan" }],
-      order: [["created_at", "DESC"]],
+      order: [["createdAt", "DESC"]],
     });
 
     // Convert to CSV format
@@ -500,7 +501,7 @@ router.get("/export/vouchers", adminAuth, async (req, res) => {
           v.activated_at || "N/A",
           v.payment_status,
           v.amount_paid || 0,
-          v.created_at,
+          v.createdAt,
         ].join(",");
       })
       .join("\n");
