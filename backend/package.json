@@ -7,7 +7,7 @@
     "start": "node bin/www",
     "dev": "nodemon bin/www",
     "seed": "node seed.js",
-    "test": "node --test test/"
+    "test": "node --test \"test/**/*.test.js\""
   },
   "dependencies": {
     "axios": "^1.11.0",
@@ -20,7 +20,6 @@
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.1",
     "nanoid": "^5.1.5",
-    "ngrok": "^5.0.0-beta.2",
     "node-routeros": "^1.6.8",
     "sequelize": "^6.37.7",
     "sqlite3": "^5.1.7",
@@ -33,6 +32,9 @@
   "author": "Nabasa Amos",
   "license": "MIT",
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
+  },
+  "optionalDependencies": {
+    "ngrok": "^5.0.0-beta.2"
   }
 }

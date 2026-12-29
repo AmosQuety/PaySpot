@@ -53,7 +53,7 @@ test("the MikroTik test routes are gone", async () => {
     ["GET", "/api/mikrotik/active-users"],
     ["POST", "/api/mikrotik/test-user"],
   ]) {
-    const res = await app.request(method, path, { body: {} });
+    const res = await app.request(method, path, method === "POST" ? { body: {} } : {});
     assert.equal(res.status, 404, `${method} ${path}`);
   }
 });
