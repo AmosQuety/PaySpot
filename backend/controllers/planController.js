@@ -2,22 +2,33 @@ const { Plan } = require("../models");
 
 // @desc    Create a new WiFi plan
 // @route   POST /api/plans
-// @access  Private (for now, we'll assume it's you)
+// @access  Admin (admin-password header)
 exports.createPlan = async (req, res, next) => {
   try {
-    const { name, duration_hours, price } = req.body;
+    const { name, duration_hours, price, currency = "UGX" } = req.body;
+    const hours = Number(duration_hours);
+    const amount = Number(price);
 
-    // Basic validation
-    if (!name || !duration_hours || !price) {
-      return res
-        .status(400)
-        .json({ message: "Please provide name, duration_hours, and price" });
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      !Number.isInteger(hours) ||
+      hours <= 0 ||
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      !/^[A-Z]{3}$/.test(String(currency))
+    ) {
+      return res.status(400).json({
+        message:
+          "Please provide a name, a whole number of duration_hours above 0, a price above 0 and a 3-letter currency",
+      });
     }
 
     const newPlan = await Plan.create({
-      name,
-      duration_hours,
-      price,
+      name: name.trim(),
+      duration_hours: hours,
+      price: amount,
+      currency: String(currency),
     });
 
     res.status(201).json({

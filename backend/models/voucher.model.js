@@ -5,19 +5,6 @@ const { Model } = require("sequelize");
 
 module.exports = (sequelize, DataTypes) => {
   class Voucher extends Model {
-    static associate(models) {
-      // Define associations here
-      Voucher.belongsTo(models.Plan, {
-        foreignKey: "plan_id",
-        as: "Plan",
-      });
-
-      Voucher.hasMany(models.Transaction, {
-        foreignKey: "voucher_id",
-        as: "transactions",
-      });
-    }
-
     // Instance methods
     isExpired() {
       return new Date() > new Date(this.expires_at);

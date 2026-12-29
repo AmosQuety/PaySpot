@@ -34,7 +34,7 @@ const PortalPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<PaymentStatus>("IDLE");
   const [currentTransactionId, setCurrentTransactionId] = useState<
-    number | null
+    string | null
   >(null);
   const [finalVoucherCode, setFinalVoucherCode] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"SELECT_PLAN" | "LOGIN_VOUCHER">(
@@ -78,6 +78,12 @@ const PortalPage = () => {
         provider: provider.toUpperCase() as "MTN" | "AIRTEL",
       };
       const response = await initiatePayment(data);
+      if (response.paymentUrl) {
+        // Flutterwave's checkout page asks the customer to approve the
+        // payment; it sends them back to /payment/success afterwards.
+        window.location.href = response.paymentUrl;
+        return;
+      }
       setCurrentTransactionId(response.transactionId);
       setStatus("WAITING_FOR_PAYMENT");
     } catch (err: any) {

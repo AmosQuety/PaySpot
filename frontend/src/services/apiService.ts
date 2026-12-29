@@ -30,8 +30,10 @@ export interface InitiatePaymentData {
 
 export interface InitiatePaymentResponse {
   message: string;
-  transactionId: number;
-  flutterwaveReference?: string;
+  // Random payment reference, used to poll the payment status.
+  transactionId: string;
+  // Flutterwave checkout page where the customer approves the payment.
+  paymentUrl?: string | null;
   status?: string;
 }
 
@@ -49,7 +51,7 @@ export interface PaymentStatusResponse {
 }
 
 export const getPaymentStatus = async (
-  transactionId: number
+  transactionId: string
 ): Promise<PaymentStatusResponse> => {
   const response = await axios.get(`/api/payment/status/${transactionId}`);
   return response.data;
@@ -58,8 +60,7 @@ export const getPaymentStatus = async (
 // --- Card Payment Related ---
 export interface InitiateCardPaymentResponse {
   paymentUrl: string;
-  transactionId: number;
-  flutterwaveReference?: string;
+  transactionId: string;
   message?: string;
 }
 
@@ -79,7 +80,7 @@ export const initiateCardPayment = async (
 
 // --- Payment Callback Verification ---
 export interface VerifyCallbackResponse {
-  status: "SUCCESSFUL" | "FAILED";
+  status: "SUCCESSFUL" | "FAILED" | "PENDING";
   voucherCode?: string;
   message?: string;
   transactionDetails?: any;

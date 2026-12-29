@@ -5,25 +5,17 @@ const { Model } = require("sequelize");
 
 module.exports = (sequelize, DataTypes) => {
   class Transaction extends Model {
-    static associate(models) {
-      // Define associations here
-      Transaction.belongsTo(models.Voucher, {
-        foreignKey: "voucher_id",
-        as: "voucher",
-      });
-    }
-
     // Instance methods
     isSuccessful() {
-      return this.status === "COMPLETED" || this.status === "completed";
+      return this.status === "SUCCESSFUL";
     }
 
     isPending() {
-      return this.status === "PENDING" || this.status === "pending";
+      return this.status === "PENDING";
     }
 
     isFailed() {
-      return this.status === "FAILED" || this.status === "failed";
+      return this.status === "FAILED";
     }
   }
 
@@ -54,18 +46,7 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
         defaultValue: "PENDING",
         validate: {
-          isIn: [
-            [
-              "PENDING",
-              "COMPLETED",
-              "FAILED",
-              "CANCELLED",
-              "pending",
-              "completed",
-              "failed",
-              "cancelled",
-            ],
-          ],
+          isIn: [["PENDING", "SUCCESSFUL", "FAILED", "CANCELLED"]],
         },
       },
       provider_ref_id: {

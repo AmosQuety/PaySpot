@@ -55,9 +55,10 @@ class PaymentGatewayInterface {
    * @returns {string} - Transaction reference
    */
   generateTransactionRef(prefix = "TX") {
-    const timestamp = Date.now();
-    const random = Math.random().toString(36).substring(2, 8).toUpperCase();
-    return `${prefix}_${timestamp}_${random}`;
+    // The reference is used as the public lookup key for a payment, so it
+    // must be hard to guess.
+    const random = require("crypto").randomBytes(12).toString("hex").toUpperCase();
+    return `${prefix}_${Date.now()}_${random}`;
   }
 
   /**

@@ -75,3 +75,7 @@ backups/
 # package-lock.json
 # yarn.lock
 # pnpm-lock.yaml
+
+# Word lock files and scratch notes that may hold secrets
+~$*
+.txt
