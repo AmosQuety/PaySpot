@@ -1,52 +1,51 @@
-// 1. Load Environment Variables FIRST
+// 1. Load environment variables first
 const dotenv = require("dotenv");
 dotenv.config();
 
-// 2. Import Dependencies
+// 2. Import dependencies
 const express = require("express");
 const path = require("path");
 const logger = require("morgan");
-const { initializeDB } = require("./models");
 const apiRouter = require("./routes/api");
-const webhookController = require("./controllers/webhookController"); // Import webhook controller
+const webhookController = require("./controllers/webhookController");
 
-// 3. Initialize Express App
+// 3. Create the Express app. The database is connected in bin/www (or by the
+//    tests), so requiring this file has no side effects.
 const app = express();
 
-// 4. Initialize Database Connection
-initializeDB();
+// Behind a proxy, use the client's real IP for rate limiting.
+if (process.env.TRUST_PROXY) {
+  app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+}
 
-// 5. Configure Middleware (in the correct order)
-app.use(logger("dev")); // For logging requests
-app.use(express.json()); // To parse JSON request bodies
-app.use(express.urlencoded({ extended: true })); // To parse URL-encoded bodies
+// 4. Middleware
+if (process.env.NODE_ENV !== "test") {
+  app.use(logger("dev"));
+}
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
-// 6. Configure View Engine (Pug)
+// 5. View engine (Pug)
 app.set("views", path.join(__dirname, "views"));
 app.set("view engine", "pug");
 
-// 7. Define Routes
-// app.use("/", indexRouter); // Use the routes defined in routes/index.js
-// app.use("/users", userRouter); // Use the routes defined in routes/user.js
-
-// Import and use our new API routes
+// 6. Routes
 app.use("/api", apiRouter);
 
-// Webhook routes are now handled by the webhookController
-app.post("/webhooks/flutterwave", webhookController.handleFlutterwaveWebhook); // Route to webhookController
-app.post("/webhook/mtn-payment-status", webhookController.handleMtnCallback); // Route to webhookController
+// Older webhook paths, kept so existing dashboard settings keep working.
+app.post("/webhooks/flutterwave", webhookController.handleFlutterwaveWebhook);
+app.post("/webhook/mtn-payment-status", webhookController.handleMtnCallback);
 
-// 8. Handle 404 Not Found Errors
-app.use((req, res, next) => {
-  res.status(404).send("Sorry, can't find that!");
+// 7. 404
+app.use((req, res) => {
+  res.status(404).json({ message: "Not found" });
 });
 
-// 9. Generic Error Handler
-// (This will catch errors from anywhere in the app)
+// 8. Error handler. Details stay in the server log, not in the response.
+// eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).send("Something broke!");
+  console.error(err.stack || err);
+  res.status(500).json({ message: "Something went wrong" });
 });
 
-// 10. Export the app
 module.exports = app;

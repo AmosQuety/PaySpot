@@ -83,9 +83,9 @@ class PaymentGatewayFactory {
 
     // Determine network based on phone prefix
     let network = null;
-    if (cleanPhone.startsWith("77") || cleanPhone.startsWith("78")) {
+    if (/^(76|77|78)/.test(cleanPhone)) {
       network = "MTN";
-    } else if (cleanPhone.startsWith("70") || cleanPhone.startsWith("75")) {
+    } else if (/^(70|74|75)/.test(cleanPhone)) {
       network = "AIRTEL";
     }
 
