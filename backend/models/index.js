@@ -1,10 +1,9 @@
 const { DataTypes } = require("sequelize");
 const { sequelize, connectDB } = require("../config/db");
 
-// Plan, User and Order call sequelize.define themselves.
+// Plan and User call sequelize.define themselves.
 const User = require("./user.model");
 const Plan = require("./plan.model");
-const Order = require("./order.model");
 
 // Voucher and Transaction are written as factories, so they must be initialised.
 const Voucher = require("./voucher.model")(sequelize, DataTypes);
@@ -32,6 +31,5 @@ module.exports = {
   Plan,
   Voucher,
   Transaction,
-  Order,
   User,
 };
