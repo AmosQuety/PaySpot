@@ -7,6 +7,7 @@ import {
   getPaymentStatus,
   Plan,
 } from "../services/apiService";
+import { errorMessage } from "../utils/errorMessage";
 import useInterval from "../hooks/useInterval";
 import WaitingView from "../components/views/WaitingView";
 import SuccessView from "../components/views/SuccessView";
@@ -20,7 +21,6 @@ type PaymentStatus =
   | "IDLE"
   | "PROCESSING"
   | "WAITING_FOR_PAYMENT" // For Mobile Money polling
-  | "REDIRECTING_TO_PAYMENT" // For card payments before redirect
   | "SUCCESSFUL"
   | "FAILED";
 
@@ -86,11 +86,10 @@ const PortalPage = () => {
       }
       setCurrentTransactionId(response.transactionId);
       setStatus("WAITING_FOR_PAYMENT");
-    } catch (err: any) {
-      const errorMessage =
-        err.response?.data?.message ||
-        "An unexpected error occurred during mobile money payment.";
-      setError(errorMessage);
+    } catch (err) {
+      setError(
+        errorMessage(err, "An unexpected error occurred during mobile money payment.")
+      );
       setStatus("IDLE");
     }
   };
@@ -103,8 +102,6 @@ const PortalPage = () => {
     setError(null);
     setStatus("PROCESSING");
 
-    console.log("Initiating Card Payment for planId:", selectedPlanId);
-
     try {
       const response = await initiateCardPayment(selectedPlanId);
       if (response.paymentUrl) {
@@ -114,16 +111,10 @@ const PortalPage = () => {
         setError("Could not retrieve payment URL. Please try again.");
         setStatus("IDLE");
       }
-    } catch (err: any) {
-      const errorMessage =
-        err.response?.data?.message ||
-        "An error occurred while setting up card payment.";
-      console.error(
-        "Card payment creation failed:",
-        errorMessage,
-        err.response
+    } catch (err) {
+      setError(
+        errorMessage(err, "An error occurred while setting up card payment.")
       );
-      setError(errorMessage);
       setStatus("IDLE");
     }
   };
@@ -160,13 +151,11 @@ const PortalPage = () => {
   };
 
   const handleSwitchToLogin = () => {
-    console.log("Switch to login/voucher entry view triggered.");
     setViewMode("LOGIN_VOUCHER");
     setLoginError(null);
   };
 
   const handleSwitchToSelectPlan = () => {
-    console.log("Switch to plan selection view triggered.");
     setViewMode("SELECT_PLAN");
   };
 
@@ -184,11 +173,8 @@ const PortalPage = () => {
       if (response.status === 200) {
         navigate("/welcome");
       }
-    } catch (err: any) {
-      setLoginError(
-        err.response?.data?.message || "Login failed. Please try again."
-      );
-      console.error("Login error:", err);
+    } catch (err) {
+      setLoginError(errorMessage(err, "Login failed. Please try again."));
     } finally {
       setIsLoginProcessing(false);
     }
@@ -207,7 +193,8 @@ const PortalPage = () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-slate-200 font-sans flex items-center justify-center md:p-0">
       <AnimatePresence mode="wait">
-        {viewMode === "SELECT_PLAN" && status === "IDLE" && (
+        {viewMode === "SELECT_PLAN" &&
+          (status === "IDLE" || status === "PROCESSING") && (
           <motion.div
             key="selectPlan"
             initial={{ opacity: 0 }}
@@ -217,9 +204,7 @@ const PortalPage = () => {
             className="w-full h-full max-w-screen-xl"
           >
             <SelectPlanView
-              isProcessing={
-                status === "PROCESSING" || status === "REDIRECTING_TO_PAYMENT"
-              }
+              isProcessing={status === "PROCESSING"}
               plans={plans}
               selectedPlanId={selectedPlanId}
               onSelectPlan={setSelectedPlanId}

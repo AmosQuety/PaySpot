@@ -8,13 +8,13 @@ import "react-toastify/dist/ReactToastify.css";
 interface SuccessViewProps {
   voucherCode: string | null;
   onDone: () => void;
-  paymentProvider: string | null;
+  paymentProvider?: string | null;
 }
 
 const SuccessView = ({
   voucherCode,
   onDone,
-  paymentProvider,
+  paymentProvider = null,
 }: SuccessViewProps) => {
   const [phoneNumber, setPhoneNumber] = useState("");
   const [countdown, setCountdown] = useState(20); // Increased to 20 seconds
@@ -30,9 +30,9 @@ const SuccessView = ({
       }, 1000);
       return () => clearTimeout(timer);
     } else {
-      // Redirect after countdown
-      navigate("/internet-connected"); // Replace google.com with a custom "Internet Connected" page
-      onDone(); // Reset the state
+      // Back to the portal, where the customer logs in with the code.
+      onDone();
+      navigate("/");
     }
   }, [countdown, navigate, onDone]);
 

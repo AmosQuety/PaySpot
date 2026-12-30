@@ -83,7 +83,6 @@ export interface VerifyCallbackResponse {
   status: "SUCCESSFUL" | "FAILED" | "PENDING";
   voucherCode?: string;
   message?: string;
-  transactionDetails?: any;
 }
 
 export const verifyPaymentCallback = async (

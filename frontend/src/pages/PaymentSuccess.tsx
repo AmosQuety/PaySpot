@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { verifyPaymentCallback } from "../services/apiService";
+import { errorMessage } from "../utils/errorMessage";
 import SuccessView from "../components/views/SuccessView";
 import FailedView from "../components/views/FailedView";
 import { motion } from "framer-motion";
@@ -45,11 +46,10 @@ const PaymentSuccess = () => {
           setError(response.message || "Payment verification failed.");
           setStatus("FAILED");
         }
-      } catch (err: any) {
-        const errorMessage =
-          err.response?.data?.message ||
-          "An unexpected error occurred during verification.";
-        setError(errorMessage);
+      } catch (err) {
+        setError(
+          errorMessage(err, "An unexpected error occurred during verification.")
+        );
         setStatus("FAILED");
       }
     };
