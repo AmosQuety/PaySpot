@@ -5,6 +5,40 @@ import { CheckCircleIcon } from "../svg_icons";
 import { useNavigate } from "react-router-dom";
 import "react-toastify/dist/ReactToastify.css";
 
+// How long the screen waits after the code is copied or downloaded.
+const AFTER_SAVE_SECONDS = 10;
+
+/**
+ * Copy text to the clipboard. navigator.clipboard only works on HTTPS pages,
+ * and a hotspot's captive portal is often plain HTTP, so fall back to the
+ * older execCommand("copy") there. Returns whether the copy worked.
+ */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // fall through to the older method
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  }
+  document.body.removeChild(textarea);
+  return copied;
+}
+
 interface SuccessViewProps {
   voucherCode: string | null;
   onDone: () => void;
@@ -17,13 +51,17 @@ const SuccessView = ({
   paymentProvider = null,
 }: SuccessViewProps) => {
   const [phoneNumber, setPhoneNumber] = useState("");
-  const [countdown, setCountdown] = useState(20); // Increased to 20 seconds
+  // The code is shown only once, so the screen stays until the customer has
+  // copied or downloaded it. After that it moves on by itself.
+  const [codeSaved, setCodeSaved] = useState(false);
+  const [countdown, setCountdown] = useState(AFTER_SAVE_SECONDS);
   const navigate = useNavigate();
   const [showPhoneInput, setShowPhoneInput] = useState(
     paymentProvider === "stripe"
   ); // <--- Show phone input for Stripe
 
   useEffect(() => {
+    if (!codeSaved) return;
     if (countdown > 0) {
       const timer = setTimeout(() => {
         setCountdown(countdown - 1);
@@ -34,15 +72,27 @@ const SuccessView = ({
       onDone();
       navigate("/");
     }
-  }, [countdown, navigate, onDone]);
+  }, [codeSaved, countdown, navigate, onDone]);
 
-  const handleCopyToClipboard = () => {
+  const handleContinue = () => {
+    onDone();
+    navigate("/");
+  };
+
+  const handleCopyToClipboard = async () => {
     if (!voucherCode) return;
-    navigator.clipboard.writeText(voucherCode);
-    toast.success("Voucher code copied to clipboard!", {
-      position: "top-right",
-      autoClose: 3000,
-    });
+    if (await copyText(voucherCode)) {
+      setCodeSaved(true);
+      toast.success("Voucher code copied to clipboard!", {
+        position: "top-right",
+        autoClose: 3000,
+      });
+    } else {
+      toast.error("Couldn't copy. Please write the code down or download it.", {
+        position: "top-right",
+        autoClose: 5000,
+      });
+    }
   };
 
   const handleDownloadCode = () => {
@@ -54,6 +104,7 @@ const SuccessView = ({
     document.body.appendChild(element); // Required for this to work in FireFox
     element.click();
     document.body.removeChild(element); // Clean up
+    setCodeSaved(true);
   };
 
   const handleSubmitPhoneNumber = async () => {
@@ -90,11 +141,16 @@ const SuccessView = ({
         Payment Successful!
       </h2>
 
-      {/* New informative message */}
-      <p className="text-lg text-gray-700 mb-4 text-center">
-        Your voucher code is below.{" "}
-        <strong className="font-semibold">Please save this code!</strong> You
-        will need it every time you want to connect to the WiFi.
+      <p className="text-lg text-gray-700 mb-2 text-center">
+        Your voucher code is below. You will need it every time you connect to
+        the WiFi.
+      </p>
+      <p
+        role="alert"
+        className="text-base font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-2 mb-4 text-center"
+      >
+        This code won't be shown again. Copy or download it before you leave
+        this page.
       </p>
 
       <div className="bg-white p-6 rounded-lg shadow-md text-center">
@@ -141,11 +197,24 @@ const SuccessView = ({
         </div>
       )}
 
-      {/* Updated Countdown Timer */}
-      <p className="text-gray-600 mt-8 text-lg font-semibold">
-        Redirecting in <span className="text-blue-500">{countdown}</span>{" "}
-        seconds...
-      </p>
+      {codeSaved ? (
+        <div className="mt-8 flex flex-col items-center space-y-3">
+          <p className="text-gray-600 text-lg font-semibold">
+            Code saved. Continuing in{" "}
+            <span className="text-blue-500">{countdown}</span> seconds...
+          </p>
+          <button
+            onClick={handleContinue}
+            className="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-6 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-400"
+          >
+            Continue now
+          </button>
+        </div>
+      ) : (
+        <p className="text-gray-600 mt-8 text-base">
+          This page stays open until you copy or download your code.
+        </p>
+      )}
     </div>
   );
 };
